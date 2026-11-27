@@ -11,7 +11,7 @@
     },
     {
       "key": "date",
-      "value": "2026-12-01"
+      "value": "2026-11-27"
     }
   ],
   "item": [
@@ -98,7 +98,7 @@
       "response": []
     },
     {
-      "name": "Erro: sala inativa",
+      "name": "Erro: sala inativa (409)",
       "request": {
         "method": "POST",
         "header": [
@@ -111,6 +111,29 @@
         "body": {
           "mode": "raw",
           "raw": "{\n  \"userId\": 15,\n  \"roomId\": 4,\n  \"startAt\": \"{{date}}T11:00:00-03:00\",\n  \"endAt\": \"{{date}}T12:00:00-03:00\",\n  \"purpose\": \"Estudo\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Erro: PATCH body vazio (400)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/bookings/1",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
           "options": {
             "raw": {
               "language": "json"

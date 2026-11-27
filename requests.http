@@ -1,5 +1,5 @@
 @baseUrl = http://localhost:3002
-@date = 2026-12-01
+@date = 2026-11-27
 # Substitua date pelo dia principal impresso pelo seed.
 # Execute individualmente. PATCH e DELETE alteram o registro #1.
 # Para recuperar as fixtures, npm run db:seed (apaga dados anteriores).
@@ -7,13 +7,28 @@
 ### Health
 GET {{baseUrl}}/health
 
-### Listagem
+### Listagem de salas
 GET {{baseUrl}}/api/rooms?buildingId=1&type=LAB&active=true
 
-### Utilização
+### Listagem: prédio inexistente retorna array vazio (200)
+GET {{baseUrl}}/api/rooms?buildingId=9999
+
+### Listagem: filtro inválido (400)
+GET {{baseUrl}}/api/rooms?buildingId=abc
+
+### Utilização do prédio 1 (200)
 GET {{baseUrl}}/api/buildings/1/usage?date={{date}}
 
-### Criar reserva
+### Utilização do prédio 3 sem salas ativas (200)
+GET {{baseUrl}}/api/buildings/3/usage?date={{date}}
+
+### Utilização: prédio inexistente (404)
+GET {{baseUrl}}/api/buildings/999/usage?date={{date}}
+
+### Utilização: data inválida (400)
+GET {{baseUrl}}/api/buildings/1/usage?date=2026-02-30
+
+### Criar reserva (201)
 POST {{baseUrl}}/api/bookings
 Content-Type: application/json
 
@@ -25,7 +40,7 @@ Content-Type: application/json
   "purpose": "Projeto integrador"
 }
 
-### Alterar reserva #1
+### Alterar reserva #1 (200)
 PATCH {{baseUrl}}/api/bookings/1
 Content-Type: application/json
 
@@ -33,10 +48,24 @@ Content-Type: application/json
   "purpose": "Reunião revisada"
 }
 
-### Cancelar reserva #1
+### Erro PATCH: body vazio (400)
+PATCH {{baseUrl}}/api/bookings/1
+Content-Type: application/json
+
+{}
+
+### Erro PATCH: tentativa de alterar userId (400)
+PATCH {{baseUrl}}/api/bookings/1
+Content-Type: application/json
+
+{
+  "userId": 2
+}
+
+### Cancelar reserva #1 (204)
 DELETE {{baseUrl}}/api/bookings/1
 
-### Erro: sala inativa
+### Erro: sala inativa (409)
 POST {{baseUrl}}/api/bookings
 Content-Type: application/json
 
