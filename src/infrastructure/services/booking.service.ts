@@ -118,11 +118,76 @@ export class BookingService {
     });
   }
 
-  async update(_id: number, _data: UpdateBooking): Promise<Booking> {
-    throw new AppError(501, 'NOT_IMPLEMENTED', 'Funcionalidade ainda não implementada.');
+  async update(id: number, data: UpdateBooking): Promise<Booking> {
+    const existing = await this.repo.findById(id);
+    if (!existing) {
+      throw new AppError(404, 'BOOKING_NOT_FOUND', 'Reserva não encontrada.');
+    }
+
+    if (existing.startAt.getTime() <= Date.now()) {
+      throw new AppError(
+        409,
+        'BOOKING_ALREADY_STARTED',
+        'Não é possível alterar uma reserva que já iniciou.'
+      );
+    }
+
+    const roomId = data.roomId ?? existing.roomId;
+    const startAt = data.startAt ? new Date(data.startAt) : existing.startAt;
+    const endAt = data.endAt ? new Date(data.endAt) : existing.endAt;
+    const purpose = data.purpose ?? existing.purpose;
+
+    validateBookingInterval(startAt, endAt);
+
+    const room = await this.roomRepo.findById(roomId);
+    if (!room) {
+      throw new AppError(404, 'ROOM_NOT_FOUND', 'Sala não encontrada.');
+    }
+
+    if (!room.active) {
+      throw new AppError(409, 'ROOM_INACTIVE', 'Não é possível reservar uma sala inativa.');
+    }
+
+    const roomConflict = await this.repo.findRoomConflict(roomId, startAt, endAt, id);
+    if (roomConflict) {
+      throw new AppError(
+        409,
+        'ROOM_BOOKING_CONFLICT',
+        'A sala já possui outra reserva em horário conflitante.'
+      );
+    }
+
+    const userConflict = await this.repo.findUserConflict(existing.userId, startAt, endAt, id);
+    if (userConflict) {
+      throw new AppError(
+        409,
+        'USER_BOOKING_CONFLICT',
+        'O usuário já possui outra reserva em horário conflitante.'
+      );
+    }
+
+    return this.repo.update(id, {
+      roomId,
+      startAt,
+      endAt,
+      purpose
+    });
   }
 
-  async delete(_id: number): Promise<void> {
-    throw new AppError(501, 'NOT_IMPLEMENTED', 'Funcionalidade ainda não implementada.');
+  async delete(id: number): Promise<void> {
+    const existing = await this.repo.findById(id);
+    if (!existing) {
+      throw new AppError(404, 'BOOKING_NOT_FOUND', 'Reserva não encontrada.');
+    }
+
+    if (existing.startAt.getTime() <= Date.now()) {
+      throw new AppError(
+        409,
+        'BOOKING_ALREADY_STARTED',
+        'Não é possível cancelar uma reserva que já iniciou.'
+      );
+    }
+
+    await this.repo.delete(id);
   }
 }

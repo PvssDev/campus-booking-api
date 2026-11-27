@@ -22,6 +22,16 @@ const isoMinuteDateTime = z
     return date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0;
   }, 'Os horários devem ter precisão de minutos (segundos e milissegundos iguais a 00).');
 
+export const bookingIdParamSchema = z.object({
+  id: z
+    .string()
+    .regex(/^\d+$/, 'O id da reserva deve ser um inteiro positivo.')
+    .transform(Number)
+    .refine((n) => Number.isInteger(n) && n >= 1 && n <= MAX_INT32, {
+      message: 'O id da reserva deve ser um inteiro positivo válido.'
+    })
+});
+
 export const createBookingSchema = z
   .object({
     userId: positiveIntId,
@@ -35,3 +45,20 @@ export const createBookingSchema = z
       .max(200, 'A finalidade deve ter entre 1 e 200 caracteres.')
   })
   .strict();
+
+export const updateBookingSchema = z
+  .object({
+    roomId: positiveIntId.optional(),
+    startAt: isoMinuteDateTime.optional(),
+    endAt: isoMinuteDateTime.optional(),
+    purpose: z
+      .string()
+      .trim()
+      .min(1, 'A finalidade deve ter entre 1 e 200 caracteres.')
+      .max(200, 'A finalidade deve ter entre 1 e 200 caracteres.')
+      .optional()
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'Informe ao menos um campo editável para atualizar a reserva.'
+  });

@@ -1,7 +1,6 @@
 import type { Booking, User } from '@prisma/client';
 import type { BookingData } from '../../shared/types.js';
 import { prisma } from '../prisma/index.js';
-import { AppError } from '../../shared/errors/AppError.js';
 
 export class BookingRepository {
   async findById(id: number): Promise<Booking | null> {
@@ -60,11 +59,21 @@ export class BookingRepository {
     });
   }
 
-  async update(_id: number, _data: Omit<BookingData, 'userId'>): Promise<Booking> {
-    throw new AppError(501, 'NOT_IMPLEMENTED', 'Operação ainda não implementada.');
+  async update(id: number, data: Omit<BookingData, 'userId'>): Promise<Booking> {
+    return prisma.booking.update({
+      where: { id },
+      data: {
+        roomId: data.roomId,
+        startAt: data.startAt,
+        endAt: data.endAt,
+        purpose: data.purpose
+      }
+    });
   }
 
-  async delete(_id: number): Promise<void> {
-    throw new AppError(501, 'NOT_IMPLEMENTED', 'Operação ainda não implementada.');
+  async delete(id: number): Promise<void> {
+    await prisma.booking.delete({
+      where: { id }
+    });
   }
 }
