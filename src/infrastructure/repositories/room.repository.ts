@@ -1,16 +1,45 @@
-import type { Room, Building, Booking, User } from '@prisma/client';
-import type { RoomFilters, RoomWithBookings, BookingData } from '../../shared/types.js';
+import type { Prisma, Room } from '@prisma/client';
+import type { RoomFilters } from '../../shared/types.js';
 import { prisma } from '../prisma/index.js';
-import { AppError } from '../../shared/errors/AppError.js';
 
 export class RoomRepository {
   async list(filters: RoomFilters): Promise<Room[]> {
-    // TODO: implementar operação de persistência.
-    throw new AppError(501, 'NOT_IMPLEMENTED', 'Operação ainda não implementada.');
+    const conditions: Prisma.RoomWhereInput[] = [];
+
+    if (filters.buildingId !== undefined) {
+      conditions.push({ buildingId: filters.buildingId });
+    }
+
+    if (filters.type !== undefined) {
+      conditions.push({ type: filters.type });
+    }
+
+    if (filters.minCapacity !== undefined) {
+      conditions.push({ capacity: { gte: filters.minCapacity } });
+    }
+
+    if (filters.active !== undefined) {
+      conditions.push({ active: filters.active });
+    }
+
+    if (filters.name !== undefined) {
+      conditions.push({
+        name: {
+          contains: filters.name,
+          mode: 'insensitive'
+        }
+      });
+    }
+
+    return prisma.room.findMany({
+      where: conditions.length > 0 ? { AND: conditions } : undefined,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }]
+    });
   }
 
   async findById(id: number): Promise<Room | null> {
-    // TODO: implementar operação de persistência.
-    throw new AppError(501, 'NOT_IMPLEMENTED', 'Operação ainda não implementada.');
+    return prisma.room.findUnique({
+      where: { id }
+    });
   }
 }
