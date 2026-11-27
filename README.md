@@ -1,34 +1,49 @@
-# CampusBooking | Starter dos estudantes
+# CampusBooking API
 
-Node.js 20+, npm, Docker Desktop ou Docker Engine com Compose v2 (suporte a `--wait`), VS Code e cliente HTTP. Portas locais: API 3002, PostgreSQL 5434. Banco descartável, exclusivo da atividade.
+API REST para gerenciamento de reservas de espaços acadêmicos (salas de estudo, laboratórios e salas de reunião), desenvolvida com Node.js, TypeScript, Express, Prisma ORM, PostgreSQL e Zod.
 
-## Setup
+## Pré-requisitos
 
-Na raiz, com Docker ativo:
+- Node.js 20+
+- Docker e Docker Compose
 
+## Como rodar o projeto
+
+### Setup automático
 ```bash
 npm run setup
 npm run dev
 ```
 
-O setup cria `.env` se ausente, sobe o banco, aguarda o healthcheck, instala dependências, gera Prisma Client, aplica migrations existentes e executa o seed. **O seed apaga os dados anteriores deste banco e recria as fixtures com IDs estáveis.** Não o execute novamente se precisar preservar dados da atividade.
+### Setup manual
+```bash
+cp .env.example .env
+docker compose up -d --wait
+npm install
+npm run prisma:generate
+npm run prisma:deploy
+npm run db:seed
+npm run dev
+```
 
-### Alternativa manual
+A API sobe por padrão em `http://localhost:3002`. Para verificar se está no ar, acesse `GET /health`.
 
-1. Copie `.env.example` para `.env` (`cp .env.example .env` ou `Copy-Item .env.example .env`).
-2. `docker compose up -d --wait` (se a versão não suportar `--wait`, use `docker compose up -d`, espere o banco ficar saudável com `docker compose ps`).
-3. `npm install`
-4. `npm run prisma:generate`
-5. `npm run prisma:deploy`
-6. `npm run db:seed`
-7. `npm run dev`
+Para restaurar os dados iniciais de teste a qualquer momento:
+```bash
+npm run db:seed
+```
 
-Verifique `GET http://localhost:3002/health` (200). O seed imprime o dia principal (amanhã, horário de Recife). Use esse dia nos exemplos de data. `npx prisma studio` permite consultar os dados. Para verificar compilação: `npm run build`.
+## Endpoints disponíveis
 
-## Organização
+- `GET /health` — Verificação de saúde da aplicação.
+- `GET /api/rooms` — Lista salas com filtros opcionais (`buildingId`, `type`, `minCapacity`, `active`, `name`).
+- `GET /api/buildings/:buildingId/usage?date=YYYY-MM-DD` — Relatório diário de utilização das salas ativas de um prédio (840 min/dia no fuso `UTC-03`).
+- `POST /api/bookings` — Cria uma nova reserva validando horário (`08h–22h`), duração máxima (`2h`) e conflitos de sala e usuário.
+- `PATCH /api/bookings/:id` — Atualiza parcialmente uma reserva futura (`roomId`, `startAt`, `endAt`, `purpose`).
+- `DELETE /api/bookings/:id` — Cancela (exclui fisicamente) uma reserva que ainda não iniciou.
 
-`src/application` (routes, controllers, validators), `src/infrastructure` (repositories, services, Prisma, app Express), `src/shared` (tipos e tratamento de erros). Imports locais com extensão `.js` no TypeScript (NodeNext).
+## Testes
 
-Os cinco endpoints avaliativos inicialmente respondem 501. Implemente todos os métodos pertinentes; consulte o Notion para regras, contratos e entrega. O schema inicial é executável, porém deve ser revisado à luz dos requisitos. Após corrigir o schema, use `npx prisma migrate dev --name fix-data-model` e `npm run prisma:generate`; preserve a migration inicial e entregue a nova migration. Não altere o seed para mascarar problemas. Não utilize `.env` ou credenciais reais na entrega.
-
-Veja `AGENTS.md` para a política de IA. O endpoint health não é avaliado.
+Os exemplos de requisições estão disponíveis em:
+- `requests.http` (extensão **REST Client** do VS Code)
+- `postman-collection.json` (coleção para importar no **Postman**)
