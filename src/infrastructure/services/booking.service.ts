@@ -4,33 +4,125 @@ import { BookingRepository } from '../repositories/booking.repository.js';
 import { RoomRepository } from '../repositories/room.repository.js';
 import { AppError } from '../../shared/errors/AppError.js';
 
+const RECIFE_OFFSET_MS = 3 * 60 * 60 * 1000;
+const OPENING_MINUTES = 8 * 60;
+const CLOSING_MINUTES = 22 * 60;
+const MAX_DURATION_MINUTES = 120;
+
+function toRecifeLocal(date: Date): Date {
+  return new Date(date.getTime() - RECIFE_OFFSET_MS);
+}
+
+function validateBookingInterval(startAt: Date, endAt: Date): void {
+  if (endAt.getTime() <= startAt.getTime()) {
+    throw new AppError(
+      400,
+      'INVALID_BOOKING_INTERVAL',
+      'O horário de término deve ser posterior ao horário de início.'
+    );
+  }
+
+  if (startAt.getTime() <= Date.now()) {
+    throw new AppError(
+      400,
+      'BOOKING_MUST_BE_FUTURE',
+      'O horário de início da reserva deve estar no futuro.'
+    );
+  }
+
+  const durationMinutes = (endAt.getTime() - startAt.getTime()) / 60000;
+  if (durationMinutes > MAX_DURATION_MINUTES) {
+    throw new AppError(
+      400,
+      'BOOKING_DURATION_EXCEEDED',
+      'A duração máxima de uma reserva é de 2 horas.'
+    );
+  }
+
+  const startLocal = toRecifeLocal(startAt);
+  const endLocal = toRecifeLocal(endAt);
+
+  const sameLocalDay =
+    startLocal.getUTCFullYear() === endLocal.getUTCFullYear() &&
+    startLocal.getUTCMonth() === endLocal.getUTCMonth() &&
+    startLocal.getUTCDate() === endLocal.getUTCDate();
+
+  if (!sameLocalDay) {
+    throw new AppError(
+      400,
+      'BOOKING_CROSSES_DAYS',
+      'A reserva não pode atravessar dias diferentes no horário de Recife.'
+    );
+  }
+
+  const startMinutes = startLocal.getUTCHours() * 60 + startLocal.getUTCMinutes();
+  const endMinutes = endLocal.getUTCHours() * 60 + endLocal.getUTCMinutes();
+
+  if (startMinutes < OPENING_MINUTES || endMinutes > CLOSING_MINUTES) {
+    throw new AppError(
+      400,
+      'BOOKING_OUTSIDE_OPERATING_HOURS',
+      'As reservas devem ocorrer entre 08h00 e 22h00 no horário de Recife.'
+    );
+  }
+}
+
 export class BookingService {
   private repo = new BookingRepository();
+  private roomRepo = new RoomRepository();
 
   async create(data: CreateBooking): Promise<Booking> {
-    // TODO: implementar a funcionalidade e as regras de negócio aplicáveis.
-    throw new AppError(
-      501,
-      'NOT_IMPLEMENTED',
-      'Funcionalidade ainda não implementada.'
-    );
+    const startAt = new Date(data.startAt);
+    const endAt = new Date(data.endAt);
+
+    validateBookingInterval(startAt, endAt);
+
+    const user = await this.repo.findUser(data.userId);
+    if (!user) {
+      throw new AppError(404, 'USER_NOT_FOUND', 'Usuário não encontrado.');
+    }
+
+    const room = await this.roomRepo.findById(data.roomId);
+    if (!room) {
+      throw new AppError(404, 'ROOM_NOT_FOUND', 'Sala não encontrada.');
+    }
+
+    if (!room.active) {
+      throw new AppError(409, 'ROOM_INACTIVE', 'Não é possível reservar uma sala inativa.');
+    }
+
+    const roomConflict = await this.repo.findRoomConflict(data.roomId, startAt, endAt);
+    if (roomConflict) {
+      throw new AppError(
+        409,
+        'ROOM_BOOKING_CONFLICT',
+        'A sala já possui outra reserva em horário conflitante.'
+      );
+    }
+
+    const userConflict = await this.repo.findUserConflict(data.userId, startAt, endAt);
+    if (userConflict) {
+      throw new AppError(
+        409,
+        'USER_BOOKING_CONFLICT',
+        'O usuário já possui outra reserva em horário conflitante.'
+      );
+    }
+
+    return this.repo.create({
+      userId: data.userId,
+      roomId: data.roomId,
+      startAt,
+      endAt,
+      purpose: data.purpose
+    });
   }
 
-  async update(id: number, data: UpdateBooking): Promise<Booking> {
-    // TODO: implementar a funcionalidade e as regras de negócio aplicáveis.
-    throw new AppError(
-      501,
-      'NOT_IMPLEMENTED',
-      'Funcionalidade ainda não implementada.'
-    );
+  async update(_id: number, _data: UpdateBooking): Promise<Booking> {
+    throw new AppError(501, 'NOT_IMPLEMENTED', 'Funcionalidade ainda não implementada.');
   }
 
-  async delete(id: number): Promise<void> {
-    // TODO: implementar a funcionalidade e as regras de negócio aplicáveis.
-    throw new AppError(
-      501,
-      'NOT_IMPLEMENTED',
-      'Funcionalidade ainda não implementada.'
-    );
+  async delete(_id: number): Promise<void> {
+    throw new AppError(501, 'NOT_IMPLEMENTED', 'Funcionalidade ainda não implementada.');
   }
 }
